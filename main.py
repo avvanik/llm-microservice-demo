@@ -25,12 +25,12 @@ async def lifespan(app: FastAPI):
 # Pydantic models for request/response
 class ProcessRequest(BaseModel):
     text: str
-    
-    @field_validator('text')
+
+    @field_validator("text")
     @classmethod
     def validate_text(cls, v):
         if not v or not v.strip():
-            raise ValueError('Text cannot be empty')
+            raise ValueError("Text cannot be empty")
         return v
 
 
@@ -46,7 +46,7 @@ app = FastAPI(
     title="LLM Microservice Demo",
     description="A demo microservice that processes text using LLMs",
     version="1.0.0",
-    lifespan=lifespan
+    lifespan=lifespan,
 )
 
 
@@ -66,82 +66,79 @@ async def health_check():
 async def process_text(
     request: ProcessRequest,
     db: Session = Depends(get_db),
-    llm_client: LLMClient = Depends(get_llm_client)
+    llm_client: LLMClient = Depends(get_llm_client),
 ) -> ProcessResponse:
     """
     Process text using an LLM and store the result in the database.
-    
+
     Args:
         request: Contains the text to process
         db: Database session
         llm_client: LLM client for processing text
-        
+
     Returns:
         ProcessResponse with the processed result and metadata
     """
     try:
         # Process text using LLM
         processed_text = await llm_client.process_text(request.text)
-        
+
         # Store in database
         db_document = Document(
-            input_text=request.text,
-            output_text=processed_text
+            input_text=request.text, output_text=processed_text
         )
         db.add(db_document)
         db.commit()
         db.refresh(db_document)
-        
+
         return ProcessResponse(
             id=db_document.id,
             input_text=db_document.input_text,
             output_text=db_document.output_text,
-            created_at=db_document.created_at.isoformat()
+            created_at=db_document.created_at.isoformat(),
         )
-        
+
     except Exception as e:
         db.rollback()
         raise HTTPException(
-            status_code=500,
-            detail=f"Error processing text: {str(e)}"
+            status_code=500, detail=f"Error processing text: {str(e)}"
         )
 
 
 @app.get("/documents")
 async def get_documents(
-    skip: int = 0,
-    limit: int = 10,
-    db: Session = Depends(get_db)
+    skip: int = 0, limit: int = 10, db: Session = Depends(get_db)
 ) -> Dict[str, Any]:
     """
     Retrieve processed documents from the database.
-    
+
     Args:
         skip: Number of documents to skip
         limit: Maximum number of documents to return
-        
+
     Returns:
         Dictionary containing documents and metadata
     """
     documents = db.query(Document).offset(skip).limit(limit).all()
     total = db.query(Document).count()
-    
+
     return {
         "documents": [
             {
                 "id": doc.id,
                 "input_text": doc.input_text,
                 "output_text": doc.output_text,
-                "created_at": doc.created_at.isoformat()
+                "created_at": doc.created_at.isoformat(),
             }
             for doc in documents
         ],
         "total": total,
         "skip": skip,
-        "limit": limit
+        "limit": limit,
     }
 
 
 if __name__ == "__main__":
     import uvicorn
+
     uvicorn.run(app, host="0.0.0.0", port=8000)

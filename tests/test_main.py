@@ -2,8 +2,6 @@
 Unit tests for the main FastAPI application.
 """
 
-import pytest
-from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from main import app
@@ -26,15 +24,19 @@ def test_health_check(client: TestClient):
     assert data["service"] == "llm-microservice-demo"
 
 
-def test_process_text_success(client: TestClient, mock_llm_client, sample_text):
+def test_process_text_success(
+    client: TestClient, mock_llm_client, sample_text
+):
     """Test successful text processing."""
     # Setup mock
     app.dependency_overrides[get_llm_client] = lambda: mock_llm_client
-    mock_llm_client.process_text.return_value = "Processed: This is a test text"
-    
+    mock_llm_client.process_text.return_value = (
+        "Processed: This is a test text"
+    )
+
     # Make request
     response = client.post("/process", json={"text": sample_text})
-    
+
     # Assertions
     assert response.status_code == 200
     data = response.json()
@@ -42,20 +44,22 @@ def test_process_text_success(client: TestClient, mock_llm_client, sample_text):
     assert data["output_text"] == "Processed: This is a test text"
     assert "id" in data
     assert "created_at" in data
-    
+
     # Verify LLM client was called
     mock_llm_client.process_text.assert_called_once_with(sample_text)
 
 
-def test_process_text_llm_error(client: TestClient, mock_llm_client, sample_text):
+def test_process_text_llm_error(
+    client: TestClient, mock_llm_client, sample_text
+):
     """Test text processing with LLM error."""
     # Setup mock to raise exception
     app.dependency_overrides[get_llm_client] = lambda: mock_llm_client
     mock_llm_client.process_text.side_effect = Exception("LLM API error")
-    
+
     # Make request
     response = client.post("/process", json={"text": sample_text})
-    
+
     # Assertions
     assert response.status_code == 500
     data = response.json()
@@ -66,11 +70,11 @@ def test_process_text_invalid_input(client: TestClient, mock_llm_client):
     """Test text processing with invalid input."""
     # Setup mock
     app.dependency_overrides[get_llm_client] = lambda: mock_llm_client
-    
+
     # Missing text field
     response = client.post("/process", json={})
     assert response.status_code == 422
-    
+
     # Empty text
     response = client.post("/process", json={"text": ""})
     assert response.status_code == 422
@@ -81,21 +85,21 @@ def test_get_documents(client: TestClient, mock_llm_client, sample_text):
     # Setup mock
     app.dependency_overrides[get_llm_client] = lambda: mock_llm_client
     mock_llm_client.process_text.return_value = "Processed text"
-    
+
     # Create some test documents
     for i in range(3):
         client.post("/process", json={"text": f"Test text {i}"})
-    
+
     # Get documents
     response = client.get("/documents")
     assert response.status_code == 200
-    
+
     data = response.json()
     assert "documents" in data
     assert "total" in data
     assert data["total"] == 3
     assert len(data["documents"]) == 3
-    
+
     # Test pagination
     response = client.get("/documents?skip=1&limit=1")
     assert response.status_code == 200
@@ -109,10 +113,10 @@ def test_get_documents_empty(client: TestClient, mock_llm_client):
     """Test retrieving documents when database is empty."""
     # Setup mock
     app.dependency_overrides[get_llm_client] = lambda: mock_llm_client
-    
+
     response = client.get("/documents")
     assert response.status_code == 200
-    
+
     data = response.json()
     assert data["total"] == 0
     assert data["documents"] == []

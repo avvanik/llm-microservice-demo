@@ -9,14 +9,19 @@ from sqlalchemy.orm import sessionmaker
 from unittest.mock import AsyncMock
 
 from main import app
-from db import Base, get_db, engine as prod_engine
+from db import Base, get_db
 from llm_client import LLMClient
+import db
 
 
 # Test database setup - use in-memory database for better isolation
 SQLALCHEMY_DATABASE_URL = "sqlite:///:memory:"
-test_engine = create_engine(SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread": False})
-TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
+test_engine = create_engine(
+    SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread": False}
+)
+TestingSessionLocal = sessionmaker(
+    autocommit=False, autoflush=False, bind=test_engine
+)
 
 
 def override_get_db():
@@ -32,7 +37,6 @@ def override_get_db():
 app.dependency_overrides[get_db] = override_get_db
 
 # Override the production engine with test engine
-import db
 db.engine = test_engine
 
 
@@ -41,20 +45,20 @@ def client():
     """Create test client with fresh database for each test."""
     # Drop all tables first to ensure clean state
     Base.metadata.drop_all(bind=test_engine)
-    
+
     # Create tables
     Base.metadata.create_all(bind=test_engine)
-    
+
     # Clear any existing dependency overrides
     app.dependency_overrides.clear()
-    
+
     # Re-add the database override
     app.dependency_overrides[get_db] = override_get_db
-    
+
     # Create test client
     with TestClient(app) as test_client:
         yield test_client
-    
+
     # Clean up
     app.dependency_overrides.clear()
     Base.metadata.drop_all(bind=test_engine)

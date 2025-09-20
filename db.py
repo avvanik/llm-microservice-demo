@@ -14,8 +14,8 @@ DATABASE_URL = "sqlite:///./llm_demo.db"
 
 # Create SQLAlchemy engine
 engine = create_engine(
-    DATABASE_URL, 
-    connect_args={"check_same_thread": False}  # Needed for SQLite
+    DATABASE_URL,
+    connect_args={"check_same_thread": False},  # Needed for SQLite
 )
 
 # Create SessionLocal class
@@ -27,9 +27,9 @@ Base = declarative_base()
 
 class Document(Base):
     """Document model for storing input and output text."""
-    
+
     __tablename__ = "documents"
-    
+
     id = Column(Integer, primary_key=True, index=True)
     input_text = Column(String, nullable=False)
     output_text = Column(String, nullable=False)
